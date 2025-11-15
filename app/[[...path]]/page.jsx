@@ -79,8 +79,26 @@ export default async function Page({ params }) {
   // 404 / 410
   if (!data) notFound();
 
-  const country = path[0]?.match(/^[a-z]{2}$/) ? path[0] : null;
-  const rest = country ? path.slice(1) : path;
+// STRICT country validation like Next.js 9.5 routes: /:country([a-z]{2})?
+let country = null;
+
+if (path.length > 0) {
+  const firstSegment = path[0];
+  
+  // STRICT: Only treat as country if:
+  // 1. Exactly 2 letters
+  // 2. In our COUNTRIES list
+  // 3. Has content after it (indicates country+content pattern)
+  
+  if (firstSegment.length === 2 && COUNTRIES.includes(firstSegment) && path.length > 1) {
+    country = firstSegment;
+  }
+  // If it's not exactly 2 letters OR not in COUNTRIES list, treat as content
+  // This means /uss/something becomes "uss" as course/category, not as invalid country
+}
+
+// For backward compatibility, single segment routes like /courses still work
+const rest = country ? path.slice(1) : path;
 
   // Render based on page type with different layouts
   switch (pageType) {
@@ -113,6 +131,10 @@ export default async function Page({ params }) {
     
     case 'country-city-course':
       return <Course country={country} data={data} layout="country-city" course={rest[0]} city={rest[1]} />;
+    
+    case 'invalid-country':
+      // If page type is 'invalid-country', return 404 immediately
+      notFound();
     
     default:
       // Fallback to original logic for backward compatibility
@@ -165,8 +187,40 @@ async function fetchPageData(slug) {
 function detectPageType(slug) {
   const paths = slug.split('/').filter(Boolean);
   
-  // Handle country-specific routes
-  const country = paths[0]?.match(/^[a-z]{2}$/) ? paths[0] : null;
+  // STRICT country validation like Next.js 9.5 routes: /:country([a-z]{2})?
+  let country = null;
+  let isInvalidCountryAttempt = false;
+  
+  if (paths.length > 0) {
+    const firstSegment = paths[0];
+    
+    // STRICT: Only treat as country if:
+    // 1. Exactly 2 letters
+    // 2. In our COUNTRIES list
+    // 3. Has content after it (indicates country+content pattern)
+    
+    if (firstSegment.length === 2 && COUNTRIES.includes(firstSegment) && paths.length > 1) {
+      country = firstSegment;
+    }
+    // If it's not exactly 2 letters OR not in COUNTRIES list
+    else if (paths.length > 1) {
+      // Check if it looks like a country attempt (letters only)
+      if (/^[a-z]+$/i.test(firstSegment)) {
+        if (firstSegment.length !== 2) {
+          // More than 2 letters - looks like country attempt but invalid
+          isInvalidCountryAttempt = true;
+        }
+        // Exactly 2 letters but not in COUNTRIES - treat as content
+      }
+    }
+    // For single segment routes like /courses - no country validation
+  }
+  
+  // If someone tried to use an invalid country code, return 404
+  if (isInvalidCountryAttempt) {
+    return 'invalid-country';
+  }
+  
   const rest = country ? paths.slice(1) : paths;
   
   // Home pages
@@ -200,8 +254,12 @@ function detectPageType(slug) {
 function getMockData(slug) {
   const paths = slug.split('/').filter(Boolean);
   
-  // Handle country-specific routes
-  const country = paths[0]?.match(/^[a-z]{2}$/) ? paths[0] : null;
+  // More robust country detection - must be in our COUNTRIES list
+  let country = null;
+  if (paths.length > 0 && paths[0].length === 2 && COUNTRIES.includes(paths[0])) {
+    country = paths[0];
+  }
+  
   const rest = country ? paths.slice(1) : paths;
   
   // Home page

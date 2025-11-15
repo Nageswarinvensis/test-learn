@@ -1,2 +1,2 @@
-{"t":0,"l":"info","m":"Log session started","d":{"timestamp":"2025-11-15T10:11:34.006Z"}}
-{"t":25337,"l":"info","m":"[OrganizationService] Successfully fetched organization","d":{"organizationId":"d820cd3a-4fd9-4ea5-a119-f52edd8b2753","codeIndexingEnabled":false}}
+{"t":0,"l":"info","m":"Log session started","d":{"timestamp":"2025-11-15T10:47:20.921Z"}}
+{"t":20785,"l":"info","m":"[OrganizationService] Successfully fetched organization","d":{"organizationId":"d820cd3a-4fd9-4ea5-a119-f52edd8b2753","codeIndexingEnabled":false}}
