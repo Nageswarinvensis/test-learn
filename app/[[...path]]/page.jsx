@@ -79,21 +79,16 @@ export default async function Page({ params }) {
   // 404 / 410
   if (!data) notFound();
 
-// STRICT country validation like Next.js 9.5 routes: /:country([a-z]{2})?
+// DELEGATED country validation - like Next.js 9.5 routes: /:country([a-z]{2})?
 let country = null;
 
 if (path.length > 0) {
   const firstSegment = path[0];
   
-  // STRICT: 2-letter segment = country ONLY if in valid COUNTRIES list
-  // Otherwise return 404
+  // DELEGATED: Treat ANY 2-letter segment as potential country
+  // Backend/CMS will decide if it's valid and return 404 if not
   if (firstSegment.length === 2) {
-    if (COUNTRIES.includes(firstSegment)) {
-      country = firstSegment;
-    } else {
-      // Invalid 2-letter segment not in COUNTRIES list - return 404
-      notFound();
-    }
+    country = firstSegment;
   }
   // Single segment routes like /courses, /category work normally (non-2-letter)
 }
@@ -188,22 +183,17 @@ async function fetchPageData(slug) {
 function detectPageType(slug) {
   const paths = slug.split('/').filter(Boolean);
   
-  // STRICT country validation like Next.js 9.5 routes: /:country([a-z]{2})?
+  // DELEGATED country validation - like Next.js 9.5 routes: /:country([a-z]{2})?
   let country = null;
   let isInvalidCountryAttempt = false;
   
   if (paths.length > 0) {
     const firstSegment = paths[0];
     
-    // STRICT: 2-letter segment = country ONLY if in valid COUNTRIES list
-    // Otherwise return invalid-country (404)
+    // DELEGATED: Treat ANY 2-letter segment as potential country
+    // Backend/CMS will decide if it's valid and return 404 if not
     if (firstSegment.length === 2) {
-      if (COUNTRIES.includes(firstSegment)) {
-        country = firstSegment;
-      } else {
-        // Invalid 2-letter segment not in COUNTRIES list - return invalid-country
-        isInvalidCountryAttempt = true;
-      }
+      country = firstSegment;
     }
     // For multi-segment paths that aren't 2-letter countries
     else if (paths.length > 1) {
@@ -256,20 +246,19 @@ function detectPageType(slug) {
 function getMockData(slug) {
   const paths = slug.split('/').filter(Boolean);
   
-  // STRICT country validation like Next.js 9.5 routes: /:country([a-z]{2})?
+  // DELEGATED country validation - like Next.js 9.5 routes: /:country([a-z]{2})?
   let country = null;
   if (paths.length > 0) {
     const firstSegment = paths[0];
     
-    // STRICT: 2-letter segment = country ONLY if in valid COUNTRIES list
-    // Otherwise return null (will result in 404)
-    if (firstSegment.length === 2 && COUNTRIES.includes(firstSegment)) {
-      country = firstSegment;
+    // DELEGATED: Treat ANY 2-letter segment as potential country
+      // Backend will handle validation - for testing, we'll allow any 2-letter
+      if (firstSegment.length === 2) {
+        country = firstSegment;
+      }
     }
-    // Invalid 2-letter combos like "hh", "usl" result in null country (404)
-  }
-  
-  const rest = country ? paths.slice(1) : paths;
+    
+    const rest = country ? paths.slice(1) : paths;
   
   // Home page
   if (paths.length === 0) {
