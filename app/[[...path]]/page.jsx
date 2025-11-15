@@ -85,16 +85,16 @@ let country = null;
 if (path.length > 0) {
   const firstSegment = path[0];
   
-  // STRICT: Only treat as country if:
-  // 1. Exactly 2 letters
-  // 2. In our COUNTRIES list
-  // 3. Has content after it (indicates country+content pattern)
-  
-  if (firstSegment.length === 2 && COUNTRIES.includes(firstSegment) && path.length > 1) {
-    country = firstSegment;
+  // STRICT: 2-letter segment = country (but only if in valid COUNTRIES list)
+  // - Single segment (like /us) = country home (if valid country)
+  // - Multi-segment (like /us/courses) = country + content (if valid country)
+  if (firstSegment.length === 2) {
+    if (COUNTRIES.includes(firstSegment)) {
+      country = firstSegment;
+    }
+    // Invalid 2-letter combos like "hh" are treated as content, not country
   }
-  // If it's not exactly 2 letters OR not in COUNTRIES list, treat as content
-  // This means /uss/something becomes "uss" as course/category, not as invalid country
+  // Single segment routes like /courses, /category, /course-name work normally (non-2-letter)
 }
 
 // For backward compatibility, single segment routes like /courses still work
@@ -194,15 +194,16 @@ function detectPageType(slug) {
   if (paths.length > 0) {
     const firstSegment = paths[0];
     
-    // STRICT: Only treat as country if:
-    // 1. Exactly 2 letters
-    // 2. In our COUNTRIES list
-    // 3. Has content after it (indicates country+content pattern)
-    
-    if (firstSegment.length === 2 && COUNTRIES.includes(firstSegment) && paths.length > 1) {
-      country = firstSegment;
+    // STRICT: 2-letter segment = country (but only if in valid COUNTRIES list)
+    // - Single segment (like /us) = country home (if valid country)
+    // - Multi-segment (like /us/courses) = country + content (if valid country)
+    if (firstSegment.length === 2) {
+      if (COUNTRIES.includes(firstSegment)) {
+        country = firstSegment;
+      }
+      // Invalid 2-letter combos like "hh" are NOT treated as country
     }
-    // If it's not exactly 2 letters OR not in COUNTRIES list
+    // For multi-segment paths that aren't 2-letter countries
     else if (paths.length > 1) {
       // Check if it looks like a country attempt (letters only)
       if (/^[a-z]+$/i.test(firstSegment)) {
@@ -210,7 +211,6 @@ function detectPageType(slug) {
           // More than 2 letters - looks like country attempt but invalid
           isInvalidCountryAttempt = true;
         }
-        // Exactly 2 letters but not in COUNTRIES - treat as content
       }
     }
     // For single segment routes like /courses - no country validation
@@ -254,10 +254,18 @@ function detectPageType(slug) {
 function getMockData(slug) {
   const paths = slug.split('/').filter(Boolean);
   
-  // More robust country detection - must be in our COUNTRIES list
+  // STRICT country validation like Next.js 9.5 routes: /:country([a-z]{2})?
   let country = null;
-  if (paths.length > 0 && paths[0].length === 2 && COUNTRIES.includes(paths[0])) {
-    country = paths[0];
+  if (paths.length > 0) {
+    const firstSegment = paths[0];
+    
+    // STRICT: 2-letter segment = country (but only if in valid COUNTRIES list)
+    // - Single segment (like /us) = country home (if valid country)
+    // - Multi-segment (like /us/courses) = country + content (if valid country)
+    if (firstSegment.length === 2 && COUNTRIES.includes(firstSegment)) {
+      country = firstSegment;
+    }
+    // Invalid 2-letter combos like "hh", "usl" are treated as content, not country
   }
   
   const rest = country ? paths.slice(1) : paths;
