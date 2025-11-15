@@ -11,10 +11,30 @@ export async function generateStaticParams() {
   const paths = [
     { path: [] },
     { path: ['courses'] },
+    // Add specific routes (but not category since it has its own route)
+    { path: ['blog'] },
+    { path: ['webinar'] },
+    { path: ['about-us'] },
+    { path: ['assessments'] },
   ];
+
+  // Add dynamic routes for blogs
+  paths.push({ path: ['blog', 'blog-post'] });
+
+  // Add sample webinar routes
+  paths.push({ path: ['webinar', 'evm-techniques'] });
+
+  // Add sample info routes
+  paths.push({ path: ['info', 'six-sigma-green-belt-salary'] });
+
+  // Add sample assessment routes
+  paths.push({ path: ['assessments', 'project-management'] });
+  paths.push({ path: ['assessments', 'project-management', 'assessment-for-project-coordinator'] });
 
   CATEGORIES.forEach(cat => {
     paths.push({ path: [cat] });
+    paths.push({ path: ['assessments', cat] });
+    paths.push({ path: ['assessments', cat, 'sample-assessment'] });
     COUNTRIES.forEach(c => paths.push({ path: [c, cat] }));
   });
 
@@ -25,7 +45,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const resolvedParams = await params;
   const path = (resolvedParams.path || []).join('/');
-  const data = await fetchPageData(path);
+  const { data, pageType } = await fetchPageData(path);
 
   if (!data) {
     return {
@@ -47,7 +67,14 @@ export default async function Page({ params }) {
   const resolvedParams = await params;
   const path = resolvedParams.path || [];
   const fullPath = path.join('/');
-  const data = await fetchPageData(fullPath);
+  
+  // Skip handling if this is a specific route handled elsewhere
+  const specificRoutes = ['blog', 'category', 'webinar', 'info', 'assessments', 'about-us'];
+  if (path.length > 0 && specificRoutes.includes(path[0])) {
+    notFound();
+  }
+
+  const { data, pageType } = await fetchPageData(fullPath);
 
   // 404 / 410
   if (!data) notFound();
@@ -55,35 +82,65 @@ export default async function Page({ params }) {
   const country = path[0]?.match(/^[a-z]{2}$/) ? path[0] : null;
   const rest = country ? path.slice(1) : path;
 
-  // Home
-  if (path.length === 0 || (country && rest.length === 0)) {
-    return <Home country={country} data={data} />;
-  }
+  // Render based on page type with different layouts
+  switch (pageType) {
+    case 'generic-home':
+      return <Home data={data} layout="generic" />;
+    
+    case 'country-home':
+      return <Home country={country} data={data} layout="country" />;
+    
+    case 'generic-courses':
+      return <Courses data={data} layout="generic" />;
+    
+    case 'country-courses':
+      return <Courses country={country} data={data} layout="country" />;
+    
+    case 'generic-category':
+      return <Category data={data} layout="generic" category={rest[0]} />;
+    
+    case 'country-category':
+      return <Category country={country} data={data} layout="country" category={rest[0]} />;
+    
+    case 'generic-course':
+      return <Course data={data} layout="generic" course={rest[0]} />;
+    
+    case 'country-course':
+      return <Course country={country} data={data} layout="country" course={rest[0]} />;
+    
+    case 'city-course':
+      return <Course data={data} layout="city" course={rest[0]} city={rest[1]} />;
+    
+    case 'country-city-course':
+      return <Course country={country} data={data} layout="country-city" course={rest[0]} city={rest[1]} />;
+    
+    default:
+      // Fallback to original logic for backward compatibility
+      if (path.length === 0) {
+        return <Home data={data} layout="generic" />;
+      }
 
-  // Courses
-  if (rest[0] === 'courses') {
-    return <Courses country={country} data={data} />;
-  }
+      if (country && rest.length === 0) {
+        return <Home country={country} data={data} layout="country" />;
+      }
 
-  // Category or Course
-  if (rest.length === 1) {
-    if (isCategory(rest[0])) {
-      return <Category country={country} category={rest[0]} data={data} />;
-    }
-    return <Course country={country} course={rest[0]} city={null} data={data} />;
-  }
+      if (rest[0] === 'courses') {
+        return <Courses country={country} data={data} layout={country ? "country" : "generic"} />;
+      }
 
-  // City Course (regular: /some-course/new-york)
-  if (rest.length === 2 && !isCategory(rest[0])) {
-    return <Course country={country} course={rest[0]} city={rest[1]} data={data} />;
-  }
+      if (rest.length === 1) {
+        if (isCategory(rest[0])) {
+          return <Category country={country} category={rest[0]} data={data} layout={country ? "country" : "generic"} />;
+        }
+        return <Course country={country} course={rest[0]} city={null} data={data} layout={country ? "country" : "generic"} />;
+      }
 
-  // Country + Course + City (e.g., /us/pmp-certification-training/anchorage-ak)
-  if (country && rest.length === 2 && !isCategory(rest[0])) {
-    return <Course country={country} course={rest[0]} city={rest[1]} data={data} />;
-  }
+      if (rest.length === 2 && !isCategory(rest[0])) {
+        return <Course country={country} course={rest[0]} city={rest[1]} data={data} layout={country ? "country-city" : "city"} />;
+      }
 
-  notFound();
+      notFound();
+  }
 }
 
 // --- Fetch from API ---
@@ -92,12 +149,51 @@ async function fetchPageData(slug) {
     const res = await fetch(`https://cms.invensislearning.com/api/page?slug=/${slug}`, {
       next: { revalidate: 60 },
     });
-    if (!res.ok) return null;
-    return await res.json();
+    if (!res.ok) return { data: null, pageType: null };
+    const data = await res.json();
+    const pageType = detectPageType(slug);
+    return { data, pageType };
   } catch {
     // Return mock data if CMS is not available
-    return getMockData(slug);
+    const data = getMockData(slug);
+    const pageType = detectPageType(slug);
+    return { data, pageType };
   }
+}
+
+// --- Detect page type based on URL pattern ---
+function detectPageType(slug) {
+  const paths = slug.split('/').filter(Boolean);
+  
+  // Handle country-specific routes
+  const country = paths[0]?.match(/^[a-z]{2}$/) ? paths[0] : null;
+  const rest = country ? paths.slice(1) : paths;
+  
+  // Home pages
+  if (paths.length === 0) return 'generic-home';
+  if (country && rest.length === 0) return 'country-home';
+  
+  // Courses pages
+  if (rest[0] === 'courses') {
+    return country ? 'country-courses' : 'generic-courses';
+  }
+  
+  // Category pages
+  if (rest.length === 1 && isCategory(rest[0])) {
+    return country ? 'country-category' : 'generic-category';
+  }
+  
+  // Course pages
+  if (rest.length === 1 && !isCategory(rest[0])) {
+    return country ? 'country-course' : 'generic-course';
+  }
+  
+  // City course pages
+  if (rest.length === 2 && !isCategory(rest[0])) {
+    return country ? 'country-city-course' : 'city-course';
+  }
+  
+  return null;
 }
 
 // --- Mock data for testing ---
