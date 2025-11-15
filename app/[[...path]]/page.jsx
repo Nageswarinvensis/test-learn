@@ -252,13 +252,13 @@ function getMockData(slug) {
     const firstSegment = paths[0];
     
     // DELEGATED: Treat ANY 2-letter segment as potential country
-      // Backend will handle validation - for testing, we'll allow any 2-letter
-      if (firstSegment.length === 2) {
-        country = firstSegment;
-      }
+    // Backend will handle validation - for testing, we'll allow any 2-letter
+    if (firstSegment.length === 2) {
+      country = firstSegment;
     }
-    
-    const rest = country ? paths.slice(1) : paths;
+  }
+  
+  const rest = country ? paths.slice(1) : paths;
   
   // Home page
   if (paths.length === 0) {
