@@ -85,16 +85,17 @@ let country = null;
 if (path.length > 0) {
   const firstSegment = path[0];
   
-  // STRICT: 2-letter segment = country (but only if in valid COUNTRIES list)
-  // - Single segment (like /us) = country home (if valid country)
-  // - Multi-segment (like /us/courses) = country + content (if valid country)
+  // STRICT: 2-letter segment = country ONLY if in valid COUNTRIES list
+  // Otherwise return 404
   if (firstSegment.length === 2) {
     if (COUNTRIES.includes(firstSegment)) {
       country = firstSegment;
+    } else {
+      // Invalid 2-letter segment not in COUNTRIES list - return 404
+      notFound();
     }
-    // Invalid 2-letter combos like "hh" are treated as content, not country
   }
-  // Single segment routes like /courses, /category, /course-name work normally (non-2-letter)
+  // Single segment routes like /courses, /category work normally (non-2-letter)
 }
 
 // For backward compatibility, single segment routes like /courses still work
@@ -194,14 +195,15 @@ function detectPageType(slug) {
   if (paths.length > 0) {
     const firstSegment = paths[0];
     
-    // STRICT: 2-letter segment = country (but only if in valid COUNTRIES list)
-    // - Single segment (like /us) = country home (if valid country)
-    // - Multi-segment (like /us/courses) = country + content (if valid country)
+    // STRICT: 2-letter segment = country ONLY if in valid COUNTRIES list
+    // Otherwise return invalid-country (404)
     if (firstSegment.length === 2) {
       if (COUNTRIES.includes(firstSegment)) {
         country = firstSegment;
+      } else {
+        // Invalid 2-letter segment not in COUNTRIES list - return invalid-country
+        isInvalidCountryAttempt = true;
       }
-      // Invalid 2-letter combos like "hh" are NOT treated as country
     }
     // For multi-segment paths that aren't 2-letter countries
     else if (paths.length > 1) {
@@ -259,13 +261,12 @@ function getMockData(slug) {
   if (paths.length > 0) {
     const firstSegment = paths[0];
     
-    // STRICT: 2-letter segment = country (but only if in valid COUNTRIES list)
-    // - Single segment (like /us) = country home (if valid country)
-    // - Multi-segment (like /us/courses) = country + content (if valid country)
+    // STRICT: 2-letter segment = country ONLY if in valid COUNTRIES list
+    // Otherwise return null (will result in 404)
     if (firstSegment.length === 2 && COUNTRIES.includes(firstSegment)) {
       country = firstSegment;
     }
-    // Invalid 2-letter combos like "hh", "usl" are treated as content, not country
+    // Invalid 2-letter combos like "hh", "usl" result in null country (404)
   }
   
   const rest = country ? paths.slice(1) : paths;
