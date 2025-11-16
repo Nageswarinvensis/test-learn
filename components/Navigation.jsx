@@ -2,9 +2,25 @@
 
 import { useSession, signOut } from 'next-auth/react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 export default function Navigation() {
   const { data: session, status } = useSession();
+  const router = useRouter();
+
+  const handleSignOut = async () => {
+    try {
+      await signOut({ redirect: false });
+      // Manually redirect after signout
+      router.push('/');
+      // Force a page reload to ensure session is cleared
+      setTimeout(() => {
+        window.location.reload();
+      }, 100);
+    } catch (error) {
+      console.error('Sign out error:', error);
+    }
+  };
 
   if (status === 'loading') {
     return <div className="navbar"><div className="container" style={{ textAlign: 'center', padding: '20px' }}>Loading...</div></div>;
@@ -39,7 +55,7 @@ export default function Navigation() {
                 Dashboard
               </Link>
               <button
-                onClick={() => signOut()}
+                onClick={handleSignOut}
                 className="button button-secondary"
                 style={{ fontSize: '14px', padding: '8px 16px' }}
               >

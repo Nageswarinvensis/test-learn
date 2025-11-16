@@ -6,7 +6,7 @@ export default async function Dashboard() {
 
   return (
     <div>
-      <Navigation />
+      {/* <Navigation /> */}
       <div className="container" style={{ padding: '40px 20px' }}>
         <div className="card">
           <div className="page-header">
